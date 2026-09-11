@@ -55,4 +55,9 @@ function Util.logFilePath()
 	return LrPathUtils.child(Util.logFolder(), "SmugboxPublish.log")
 end
 
+-- Timestamped path for a one-off report, next to SmugboxPublish.log.
+function Util.timestampedReportPath(basename)
+	return LrPathUtils.child(Util.logFolder(), basename .. "-" .. os.date("%Y%m%d-%H%M%S") .. ".txt")
+end
+
 return Util

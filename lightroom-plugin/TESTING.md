@@ -130,3 +130,52 @@ Check the log after every step below. Server state can be inspected with
       photos stay in the re-publish queue, nothing crashes.
 - [ ] Revoke the API key (`smugbox admin revoke-api-key`) and publish.
       Expect: "API key rejected" message; Test connection fails.
+
+## Import collection tree from JSON
+
+One-shot migration of the old (pre-Smugbox) SmugMug publish-service tree.
+Builds catalog structure only — never uploads anything. Some of the
+Lightroom SDK calls involved (`getPublishServices`, `createPublishedCollection`,
+`createPublishedCollectionSet`, `createPublishedSmartCollection`,
+`getChildCollections`, `getChildCollectionSets`, `findPhotoByPath`) are not
+exercised anywhere else in this plugin, so this checklist is also where those
+get verified for the first time — watch `SmugboxPublish.log` closely and
+expect to need small fixes to `ImportCollections.lua` the first time this runs
+against a real Lightroom Classic install.
+
+- [ ] Hand-write a small test JSON (e.g. next to
+      `scripts/smugmug_collections.json`) with: one plain collection with 2-3
+      real photo paths already in the current catalog plus one deliberately
+      wrong path; one nested collection set containing a further plain
+      collection; one smart collection copied from a real example in
+      `scripts/smugmug_collections.yaml` (e.g. "Alva 2014": `rating >= 2`,
+      `captureTime` in 2014-01-01..2014-12-31, `keywords any Alva`,
+      `combine: intersect`, sort by `captureTime` descending).
+- [ ] With one Smugbox publish service configured, run Library > Plug-in
+      Extras > Smugbox > "Import collection tree from JSON...", pick the test
+      file. Expect: the dialog has no service dropdown (only one to choose
+      from), a progress bar runs, and a summary dialog appears at the end.
+- [ ] Temporarily add a second Smugbox publish service, repeat. Expect: the
+      dialog now shows a service dropdown; picking the second one imports into
+      it, not the first. Remove the extra service afterward.
+- [ ] After the first run: the nested set and its child collection exist; the
+      plain collection has the resolvable photos added (check membership
+      count in Lightroom); the smart collection exists with the same rules
+      (open its Edit Smart Collection dialog and compare); the summary dialog's
+      counts match what was created; one unresolved photo is reported with a
+      report file path, and that file (next to `SmugboxPublish.log`, reachable
+      via Plug-in Manager's "Show log folder") lists the bad path.
+- [ ] Re-run the same import, same file, unchanged. Expect: summary reports
+      everything as reused (0 created), the smart collection's rules are
+      unchanged (not reset or duplicated), and the plain collection's photo
+      count is unchanged (no duplicate adds).
+- [ ] Rename the imported plain collection in Lightroom, then re-run the same
+      import. Expect: a *new* collection is created under the original name
+      (matching is by current name under the parent, not a stable id — this is
+      expected behavior, not a bug).
+- [ ] Only after the above pass: run `extract_smugmug_collections.py` to
+      (re)produce `scripts/smugmug_collections.json`, then import that full
+      tree once. Spot check a handful of collections/smart collections against
+      `scripts/smugmug_collections.yaml` (name, nesting, rough photo count,
+      rule contents). Expect a nonzero but sane count of unresolved photos in
+      the report (many of these 2014-era paths will have moved since).
