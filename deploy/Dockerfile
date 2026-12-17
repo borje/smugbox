@@ -13,7 +13,8 @@ COPY frontend/ ./
 RUN npm run build
 
 # --- Go backend -------------------------------------------------------------
-FROM golang:1.26-trixie AS backend
+# Pinned so a stale local 1.26 tag cannot bring back fixed stdlib CVEs.
+FROM golang:1.26.12-trixie AS backend
 ARG GOFLAGS=-p=1
 ENV GOFLAGS=${GOFLAGS}
 RUN apt-get update && apt-get install -y --no-install-recommends libvips-dev pkg-config \
@@ -26,7 +27,9 @@ RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/smugbox ./cmd/smug
 
 # --- Runtime ----------------------------------------------------------------
 FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libvips42t64 ffmpeg ca-certificates wget tzdata \
+# upgrade: security fixes newer than the base image.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends libvips42t64 ffmpeg ca-certificates wget tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --user-group --home-dir /data --no-create-home smugbox \
     && mkdir -p /data /srv/frontend && chown smugbox:smugbox /data
